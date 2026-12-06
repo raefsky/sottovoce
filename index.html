@@ -4295,7 +4295,7 @@ function renderMix(t0, n, which, curves, only) {
 }
 
 /* ---------- ascolto ---------- */
-const PB = { timer: null, nodes: [], from: 0, end: 0, nextT: 0, nextAt: 0, startAt: 0, curves: null };
+const PB = { timer: null, nodes: [], from: 0, end: 0, nextT: 0, nextAt: 0, startAt: 0, curves: null, resume: null };   // resume: dove riprendere una selezione messa in pausa
 const CHUNK = SR / 2;
 function playPos() {
   if (!S.playing) return S.cur;
@@ -4309,7 +4309,7 @@ function startPlayback(from, end) {
   if (PB.end - PB.from < SR * 0.05) { PB.from = 0; PB.end = lay.total; }
   voiceLevels();
   PB.curves = S.musicId ? musicCurves(S.mode) : null;
-  PB.nextT = PB.from; PB.startAt = c.currentTime + 0.08; PB.nextAt = PB.startAt;
+  PB.nextT = PB.from; PB.startAt = c.currentTime + 0.08; PB.nextAt = PB.startAt; PB.resume = null;
   S.playing = true;
   pump();
   PB.timer = setInterval(pump, 60);
@@ -4333,14 +4333,25 @@ function stopPlayback(keepPos) {
   if (PB.timer) { clearInterval(PB.timer); PB.timer = null; }
   PB.nodes.forEach(s => { try { s.stop(); } catch { } try { s.disconnect(); } catch { } });
   PB.nodes = [];
-  if (S.playing && !keepPos) { /* il cursore resta dov'era: si riparte da lì */ }
   S.playing = false; updateTransport();
+}
+// pausa: il cursore resta dove ci si è fermati e la ripresa continua da lì. Ascoltando una selezione, la selezione
+// resta e la ripresa continua fino alla sua fine (se nel frattempo la selezione cambia, si riparte dal suo inizio)
+function pausePlayback() {
+  const p = Math.round(playPos()), sel = PB.selPlay && S.sel ? S.sel.slice() : null;
+  stopPlayback();
+  S.cur = p; if (!S.sel) S.anchor = p;
+  PB.resume = sel ? { a: sel[0], b: sel[1], at: p } : null;
+  $('#timeNow').textContent = fmtSec(S.cur); drawTop(); updateSelInfo(); updateButtons();
 }
 function togglePlay() {
   if (S.recording) return;
-  if (S.playing) { stopPlayback(); drawTop(); return; }
+  if (S.playing) { pausePlayback(); return; }
   const lay = layout(); if (!lay.total) return;
-  if (S.sel && S.sel[1] - S.sel[0] > SR * 0.05) { PB.selPlay = true; startPlayback(S.sel[0], S.sel[1]); }
+  if (S.sel && S.sel[1] - S.sel[0] > SR * 0.05) {
+    const r = PB.resume, from = r && r.a === S.sel[0] && r.b === S.sel[1] && r.at > S.sel[0] && r.at < S.sel[1] - SR * 0.05 ? r.at : S.sel[0];
+    PB.selPlay = true; startPlayback(from, S.sel[1]);
+  }
   else { PB.selPlay = false; if (S.cur >= lay.total - SR * 0.05) S.cur = 0; startPlayback(S.cur, lay.total); }
 }
 function restartIfPlaying() { if (S.playing) { const p = playPos(); startPlayback(p, PB.selPlay ? PB.end : layout().total); } }

@@ -86,6 +86,12 @@ node strumenti/prova-mobile.mjs
 
 Nelle prove su telefono e tablet niente fotografie a pagina intera prima delle misure: fanno perdere a Chromium l'emulazione del touch.
 
+Per l'ascolto (la pausa tiene la posizione, la ripresa continua da lì, anche con una selezione):
+
+```bash
+node strumenti/prova-ascolto.mjs
+```
+
 Per la compatibilità con i progetti della versione 1 (salvati con l'app del tag `v1.0.0`):
 
 ```bash
